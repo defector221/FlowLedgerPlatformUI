@@ -151,6 +151,7 @@ export type DemoOptions = {
   enabled: boolean
   allowReset: boolean
   defaultScenario?: string
+  planCode?: string
 }
 
 export type DemoSeedRequest = {
@@ -166,6 +167,16 @@ export type DemoSeedResult = {
   scenario?: string
   status?: string
   message?: string
+  adminEmail?: string
+  counts?: {
+    taxCategories?: number
+    taxRules?: number
+    hsnSacCodes?: number
+    productsWithTaxMapping?: number
+    intraStateInvoices?: number
+    interStateInvoices?: number
+    [key: string]: number | undefined
+  }
   [key: string]: unknown
 }
 

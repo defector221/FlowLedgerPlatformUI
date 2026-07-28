@@ -134,7 +134,9 @@ export function DemoCenterPage() {
     <div>
       <PageHeader
         title="Demo Center"
-        description="Browse scenarios and seed demo tenants for sales or QA. Seeds run in the background with live progress."
+        description={`Browse scenarios and seed demo tenants for sales or QA. Seeds run in the background with live progress.${
+          optionsQuery.data?.planCode ? ` New orgs use the ${optionsQuery.data.planCode === 'BUSINESS' ? 'Pro' : optionsQuery.data.planCode} plan.` : ''
+        }`}
       />
 
       <Card className="mb-6">
@@ -243,6 +245,25 @@ export function DemoCenterPage() {
               <p className="text-xs text-zinc-500">
                 Org {String(activeJob.result.organizationId)} · admin {String(activeJob.result.adminEmail ?? '')}
               </p>
+            ) : null}
+            {activeJob.status === 'COMPLETED' && activeJob.result?.counts ? (
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-zinc-800 pt-3 text-xs text-zinc-500 sm:grid-cols-4">
+                {[
+                  ['Tax categories', activeJob.result.counts.taxCategories],
+                  ['Tax rules', activeJob.result.counts.taxRules],
+                  ['HSN/SAC', activeJob.result.counts.hsnSacCodes],
+                  ['Product tax maps', activeJob.result.counts.productsWithTaxMapping],
+                  ['Intra-state', activeJob.result.counts.intraStateInvoices],
+                  ['Inter-state', activeJob.result.counts.interStateInvoices],
+                ].map(([label, value]) => (
+                  <div key={String(label)}>
+                    <dt>{label}</dt>
+                    <dd className="mt-0.5 font-semibold tabular-nums text-zinc-200">
+                      {formatNumber(Number(value ?? 0))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             ) : null}
           </CardContent>
         </Card>

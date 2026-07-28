@@ -16,6 +16,9 @@ import type {
   PlatformUser,
   SubscriptionRow,
   SystemHealth,
+  CommerceMerchantRow,
+  CommerceMerchantDetail,
+  CommerceIntegrationHealthRow,
 } from '@/types/api'
 
 export const authApi = {
@@ -66,4 +69,19 @@ export const auditApi = {
 
 export const healthApi = {
   get: () => api.get('/health').then((r) => unwrapApi<SystemHealth>(r)),
+}
+
+export const commerceOpsApi = {
+  listMerchants: (params?: { page?: number; size?: number }) =>
+    api.get('/commerce/merchants', { params }).then((r) => unwrapPageResponse<CommerceMerchantRow>(r)),
+  getMerchant: (organizationId: string) =>
+    api.get(`/commerce/merchants/${organizationId}`).then((r) => unwrapApi<CommerceMerchantDetail>(r)),
+  onboard: (organizationId: string, payload: { merchantType: string; connectorType?: string }) =>
+    api.post(`/commerce/merchants/${organizationId}/onboard`, payload).then((r) => unwrapApi<unknown>(r)),
+  activate: (organizationId: string) =>
+    api.put(`/commerce/merchants/${organizationId}/activate`).then((r) => unwrapApi<unknown>(r)),
+  suspend: (organizationId: string) =>
+    api.put(`/commerce/merchants/${organizationId}/suspend`).then((r) => unwrapApi<unknown>(r)),
+  integrationHealth: () =>
+    api.get('/commerce/integrations/health').then((r) => unwrapApi<CommerceIntegrationHealthRow[]>(r)),
 }

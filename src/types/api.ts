@@ -229,3 +229,35 @@ export type SystemHealth = {
   checkedAt?: string
   [key: string]: unknown
 }
+
+export type CommerceMerchantRow = {
+  organizationId: string
+  organizationName: string
+  state: string
+  merchantType?: string
+  healthStatus?: string
+  lastSyncAt?: string | null
+}
+
+export type CommerceMerchantDetail = {
+  organizationId: string
+  organizationName: string
+  onboardingState: string
+  integration?: {
+    merchantType: string
+    connectorType: string
+    healthStatus: string
+  }
+  commerceEnabledStores: number
+  publishedStores: number
+}
+
+export type CommerceIntegrationHealthRow = {
+  organizationId: string
+  organizationName: string
+  merchantType: string
+  connectorType: string
+  healthStatus: string
+  lastSyncAt?: string | null
+  lastHealthCheckAt?: string | null
+}

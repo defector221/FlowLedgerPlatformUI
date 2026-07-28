@@ -10,6 +10,9 @@ import { SubscriptionsPage } from '@/features/subscriptions/SubscriptionsPage'
 import { DemoCenterPage } from '@/features/demo/DemoCenterPage'
 import { AuditLogsPage } from '@/features/audit/AuditLogsPage'
 import { SystemHealthPage } from '@/features/health/SystemHealthPage'
+import { MerchantsPage } from '@/features/commerce/MerchantsPage'
+import { MerchantDetailPage } from '@/features/commerce/MerchantDetailPage'
+import { IntegrationHealthPage } from '@/features/commerce/IntegrationHealthPage'
 import { StubPage } from '@/features/stub/StubPage'
 
 function stub(title: string) {
@@ -46,6 +49,9 @@ export const router = createBrowserRouter([
       { path: 'feature-flags', element: stub('Feature Flags') },
       { path: 'api-explorer', element: stub('API Explorer') },
       { path: 'health', element: <SystemHealthPage /> },
+      { path: 'commerce/merchants', element: <MerchantsPage /> },
+      { path: 'commerce/merchants/:organizationId', element: <MerchantDetailPage /> },
+      { path: 'commerce/integrations', element: <IntegrationHealthPage /> },
       { path: 'support', element: stub('Support Center') },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

@@ -38,7 +38,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      if (session?.refreshToken) await authApi.logout(session.refreshToken)
+      if (session?.authMode === 'iam') {
+        const { logoutUrl } = await authApi.iamLogoutUrl()
+        setSession(null)
+        setCurrent(null)
+        await queryClient.cancelQueries()
+        queryClient.clear()
+        if (logoutUrl) {
+          window.location.assign(logoutUrl)
+          return
+        }
+      } else if (session?.refreshToken) {
+        await authApi.logout(session.refreshToken)
+      }
     } catch {
       // ignore logout API failures
     } finally {
@@ -47,12 +59,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await queryClient.cancelQueries()
       queryClient.clear()
     }
-  }, [queryClient, session?.refreshToken])
+  }, [queryClient, session?.authMode, session?.refreshToken])
 
   const value = useMemo<AuthValue>(
     () => ({
       session,
-      isAuthenticated: !!session?.accessToken,
+      isAuthenticated: session?.authMode === 'iam' ? !!session.user : !!session?.accessToken,
       login,
       logout,
       hasPermission: (permission) => session?.user.permissions?.includes(permission) ?? false,

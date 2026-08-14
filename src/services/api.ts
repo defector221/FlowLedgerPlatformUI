@@ -28,6 +28,19 @@ export const authApi = {
     api.post('/auth/refresh', { refreshToken }).then((r) => unwrapApi<LoginResponse>(r)),
   me: () => api.get('/auth/me').then((r) => unwrapApi<PlatformUser>(r)),
   logout: (refreshToken: string) => api.post('/auth/logout', { refreshToken }),
+  iamStatus: () => api.get('/auth/iam/status').then((r) => unwrapApi<{ enabled: boolean; productCode: string }>(r)),
+  iamLoginUrl: () =>
+    api.get('/auth/iam/login-url', { withCredentials: true }).then((r) => unwrapApi<{ loginUrl: string }>(r)),
+  iamClaim: (code: string) =>
+    api
+      .post('/auth/iam/claim', { code }, { withCredentials: true })
+      .then((r) => unwrapApi<LoginResponse & { authMode?: string }>(r)),
+  iamRefresh: () =>
+    api
+      .post('/auth/iam/refresh', {}, { withCredentials: true })
+      .then((r) => unwrapApi<LoginResponse & { authMode?: string }>(r)),
+  iamLogoutUrl: () =>
+    api.get('/auth/iam/logout-url', { withCredentials: true }).then((r) => unwrapApi<{ logoutUrl: string }>(r)),
 }
 
 export const dashboardApi = {

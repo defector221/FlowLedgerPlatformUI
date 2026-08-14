@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ProtectedRoute } from '@/features/auth/auth'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { IamCompletePage } from '@/features/auth/IamCompletePage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { OrganizationsPage } from '@/features/organizations/OrganizationsPage'
 import { OrganizationWizardPage } from '@/features/organizations/OrganizationWizardPage'
@@ -23,6 +24,10 @@ export const router = createBrowserRouter([
   {
     path: '/login',
     element: <LoginPage />,
+  },
+  {
+    path: '/auth/iam/complete',
+    element: <IamCompletePage />,
   },
   {
     path: '/',

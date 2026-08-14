@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAuth } from '@/features/auth/auth'
+import { authApi } from '@/services/api'
 import { getApiErrorMessage } from '@/lib/api-error'
 import { Button, Card, CardContent, Input, Label } from '@/components/ui'
 
@@ -13,6 +14,9 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [iamEnabled, setIamEnabled] = useState(false)
+  const [iamLoading, setIamLoading] = useState(false)
+  const [statusLoaded, setStatusLoaded] = useState(false)
 
   useEffect(() => {
     if (searchParams.get('reason') === 'session_expired') {
@@ -21,11 +25,40 @@ export function LoginPage() {
   }, [searchParams])
 
   useEffect(() => {
+    let cancelled = false
+    authApi
+      .iamStatus()
+      .then((status) => {
+        if (!cancelled) setIamEnabled(!!status.enabled)
+      })
+      .catch(() => {
+        if (!cancelled) setIamEnabled(false)
+      })
+      .finally(() => {
+        if (!cancelled) setStatusLoaded(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
     if (!isAuthenticated) return
     const fromQuery = searchParams.get('from')
     const fromState = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
     navigate(fromQuery || fromState || '/', { replace: true })
   }, [isAuthenticated, navigate, location.state, searchParams])
+
+  async function startIamLogin() {
+    setIamLoading(true)
+    try {
+      const { loginUrl } = await authApi.iamLoginUrl()
+      window.location.assign(loginUrl)
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Unable to start Sankhya IAM sign-in'))
+      setIamLoading(false)
+    }
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -65,36 +98,45 @@ export function LoginPage() {
           </p>
           <h1 className="font-display mt-6 text-xl font-semibold text-zinc-50">Operator sign in</h1>
           <p className="mt-1.5 text-sm text-zinc-400">Access the control plane for tenants, billing, and ops.</p>
-          <form className="mt-6 space-y-4" onSubmit={onSubmit}>
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="username"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="ops@flowledger.com"
-              />
+          {statusLoaded && iamEnabled ? (
+            <div className="mt-6 space-y-4">
+              <Button className="w-full" disabled={iamLoading} onClick={() => void startIamLogin()}>
+                {iamLoading ? 'Redirecting…' : 'Sign in with Sankhya IAM'}
+              </Button>
+              <p className="text-center text-xs text-zinc-500">
+                Password login is disabled while IAM SSO is enabled.
+              </p>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-              />
-            </div>
-            <Button type="submit" className="w-full" loading={loading}>
-              Sign in
-            </Button>
-          </form>
+          ) : (
+            <form className="mt-6 space-y-4" onSubmit={onSubmit}>
+              <div className="space-y-1.5">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="ops@flowledger.com"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+              <Button className="w-full" disabled={loading} type="submit">
+                {loading ? 'Signing in…' : 'Sign in'}
+              </Button>
+            </form>
+          )}
         </CardContent>
       </Card>
     </main>

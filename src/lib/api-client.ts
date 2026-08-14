@@ -8,6 +8,7 @@ export type AuthSession = {
   accessToken: string
   refreshToken: string
   user: PlatformUser
+  authMode?: 'legacy' | 'iam'
 }
 
 type SessionListener = (session: AuthSession | null) => void
@@ -31,8 +32,16 @@ function notifySessionListeners(session: AuthSession | null) {
   })
 }
 
-const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/refresh']
-const PUBLIC_APP_PATHS = ['/login']
+const PUBLIC_AUTH_PATHS = [
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/iam/status',
+  '/auth/iam/login-url',
+  '/auth/iam/claim',
+  '/auth/iam/refresh',
+  '/auth/iam/logout-url',
+]
+const PUBLIC_APP_PATHS = ['/login', '/auth/iam/complete']
 
 function isPublicAuthUrl(url?: string) {
   if (!url) return false
@@ -46,13 +55,11 @@ function isPublicAppPath(pathname: string) {
 export const isValidAuthSession = (value: unknown): value is AuthSession => {
   if (!value || typeof value !== 'object') return false
   const session = value as Partial<AuthSession>
-  return !!(
-    typeof session.accessToken === 'string' &&
-    typeof session.refreshToken === 'string' &&
-    session.user &&
-    typeof session.user.id === 'string' &&
-    typeof session.user.email === 'string'
-  )
+  const hasUser =
+    !!session.user && typeof session.user.id === 'string' && typeof session.user.email === 'string'
+  if (!hasUser) return false
+  if (session.authMode === 'iam') return true
+  return typeof session.accessToken === 'string' && typeof session.refreshToken === 'string'
 }
 
 export const getSession = (): AuthSession | null => {
@@ -75,11 +82,15 @@ export const setSession = (session: AuthSession | null) => {
   notifySessionListeners(session)
 }
 
-export const toAuthSession = (payload: LoginResponse): AuthSession => ({
-  accessToken: payload.accessToken,
-  refreshToken: payload.refreshToken,
-  user: payload.user,
-})
+export const toAuthSession = (payload: LoginResponse, authMode?: 'legacy' | 'iam'): AuthSession => {
+  const mode = authMode ?? (payload.accessToken ? 'legacy' : 'iam')
+  return {
+    accessToken: payload.accessToken || '',
+    refreshToken: payload.refreshToken || '',
+    user: payload.user,
+    authMode: mode,
+  }
+}
 
 let forcingLogout = false
 
@@ -110,6 +121,7 @@ function resolveApiBaseUrl(): string {
 
 export const api = axios.create({
   baseURL: resolveApiBaseUrl(),
+  withCredentials: true,
 })
 
 function readJwtExpSeconds(token: string): number | null {
@@ -134,17 +146,31 @@ function accessTokenNeedsRefresh(token: string | undefined, skewSeconds = 60): b
 let refreshing: Promise<string | null> | null = null
 
 async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = getSession()?.refreshToken
-  if (!refreshToken) return null
+  const session = getSession()
+  if (!session) return null
   try {
+    if (session.authMode === 'iam') {
+      const response = await axios.post(
+        `${api.defaults.baseURL}/auth/iam/refresh`,
+        {},
+        { headers: { 'Content-Type': 'application/json' }, timeout: 15_000, withCredentials: true },
+      )
+      const payload = unwrapApi<LoginResponse>(response)
+      if (!payload?.user) return null
+      const next = toAuthSession(payload, 'iam')
+      if (!isValidAuthSession(next)) return null
+      setSession(next)
+      return 'cookie'
+    }
+    if (!session.refreshToken) return null
     const response = await axios.post(
       `${api.defaults.baseURL}/auth/refresh`,
-      { refreshToken },
+      { refreshToken: session.refreshToken },
       { headers: { 'Content-Type': 'application/json' }, timeout: 15_000 },
     )
     const payload = unwrapApi<LoginResponse>(response)
     if (!payload?.accessToken || !payload?.refreshToken || !payload?.user) return null
-    const next = toAuthSession(payload)
+    const next = toAuthSession(payload, 'legacy')
     if (!isValidAuthSession(next)) return null
     setSession(next)
     return next.accessToken
@@ -164,7 +190,14 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   if (isPublicAuthUrl(config.url)) return config
 
   let session = getSession()
-  if (!session?.accessToken) return config
+  if (!session) return config
+
+  if (session.authMode === 'iam') {
+    config.withCredentials = true
+    return config
+  }
+
+  if (!session.accessToken) return config
 
   if (accessTokenNeedsRefresh(session.accessToken) && session.refreshToken) {
     const token = await ensureFreshAccessToken()
@@ -199,7 +232,7 @@ api.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    if (!getSession()?.refreshToken) {
+    if (!getSession()?.authMode && !getSession()?.refreshToken) {
       forceLogoutToLogin('session_expired')
       return Promise.reject(error)
     }
@@ -209,6 +242,11 @@ api.interceptors.response.use(
     if (!token) {
       forceLogoutToLogin('session_expired')
       return Promise.reject(error)
+    }
+
+    if (getSession()?.authMode === 'iam') {
+      request.withCredentials = true
+      return api(request)
     }
 
     request.headers.Authorization = `Bearer ${token}`
